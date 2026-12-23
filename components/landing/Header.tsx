@@ -1,7 +1,7 @@
 import Link from "next/link";
 import BotonCerrarSesion from "@/components/BotonCerrarSesion";
+import Logo from "@/components/Logo";
 import LoginModal from "@/components/auth/LoginModal";
-import { preu } from "@/lib/contenido";
 import { inicioPorRol } from "@/lib/auth/roles";
 import { obtenerUsuarioActual } from "@/lib/auth/session";
 
@@ -15,15 +15,15 @@ export default async function Header() {
   const usuario = await obtenerUsuarioActual();
 
   return (
-    <header className="sticky top-0 z-40 bg-rey-700 text-white shadow-md">
-      <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
-        <Link href="/" className="text-lg font-bold tracking-tight">
-          {preu.nombre}
+    <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur">
+      <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-2">
+        <Link href="/" aria-label="Ir al inicio">
+          <Logo prioridad />
         </Link>
 
-        <nav className="hidden items-center gap-6 text-sm text-rey-100 md:flex">
+        <nav className="hidden items-center gap-6 text-sm font-medium text-slate-600 md:flex">
           {SECCIONES.map((s) => (
-            <a key={s.href} href={s.href} className="hover:text-white">
+            <a key={s.href} href={s.href} className="hover:text-rey-700">
               {s.texto}
             </a>
           ))}
@@ -33,7 +33,7 @@ export default async function Header() {
           <div className="flex items-center gap-2">
             <Link
               href={inicioPorRol(usuario.rol)}
-              className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-rey-700 shadow-sm transition hover:bg-rey-50"
+              className="rounded-lg bg-rey-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-rey-800"
             >
               Mi espacio
             </Link>

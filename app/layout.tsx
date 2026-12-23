@@ -1,14 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { preu } from "@/lib/contenido";
+import { marca } from "@/lib/contenido";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: preu.nombre,
-  description: preu.lema,
+  title: marca.nombre,
+  description: marca.lema,
 };
 
 export const viewport: Viewport = {
-  themeColor: "#1c3aa6",
+  themeColor: "#ffffff",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

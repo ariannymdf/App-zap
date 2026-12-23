@@ -1,14 +1,18 @@
 @import "tailwindcss";
 
 @theme {
-  --color-rey-50: #eef2fd;
-  --color-rey-100: #d9e2fb;
-  --color-rey-200: #b4c5f6;
-  --color-rey-500: #3a5fdc;
-  --color-rey-600: #2347c5;
-  --color-rey-700: #1c3aa6;
-  --color-rey-800: #172f85;
-  --color-rey-900: #122563;
+  /* rey-700, lima y marino son los colores exactos del logo de MatheZap. */
+  --color-rey-50: #eef2fc;
+  --color-rey-100: #d6e0f8;
+  --color-rey-200: #aebff0;
+  --color-rey-500: #2e56c8;
+  --color-rey-600: #1a43b8;
+  --color-rey-700: #0833a1;
+  --color-rey-800: #072a84;
+  --color-rey-900: #051f61;
+
+  --color-marino: #03021c;
+  --color-lima: #afee21;
 
   --color-verde-600: #1a6b3c;
   --color-verde-700: #14532d;

@@ -1,19 +1,24 @@
+import Logo from "@/components/Logo";
+import GraficoPuntajes from "@/components/landing/GraficoPuntajes";
 import Header from "@/components/landing/Header";
-import { preu } from "@/lib/contenido";
+import { marca } from "@/lib/contenido";
 
 export default function Inicio() {
-  const { whatsapp, correo, instagram } = preu.contacto;
-  const urlMapa = `https://maps.google.com/maps?q=${encodeURIComponent(preu.direccion)}&output=embed`;
+  const { whatsapp, correo, instagram } = marca.contacto;
+  const urlMapa = `https://maps.google.com/maps?q=${encodeURIComponent(marca.direccion)}&output=embed`;
 
   return (
     <>
       <Header />
 
       <main>
-        <section className="bg-rey-700 text-white">
-          <div className="mx-auto max-w-5xl px-4 pb-16 pt-10">
-            <h1 className="text-3xl font-bold sm:text-4xl">{preu.nombre}</h1>
-            <p className="mt-3 max-w-xl text-lg text-rey-100">{preu.lema}</p>
+        <section className="bg-linear-to-b from-white to-rey-50">
+          <div className="mx-auto flex max-w-5xl flex-col items-center px-4 pb-16 pt-12 text-center">
+            <h1>
+              <Logo tamano="lg" prioridad />
+            </h1>
+            <span aria-hidden className="mt-6 h-1.5 w-16 rounded-full bg-lima" />
+            <p className="mt-4 max-w-xl text-lg font-medium text-rey-800">{marca.lema}</p>
           </div>
         </section>
 
@@ -21,10 +26,11 @@ export default function Inicio() {
           <div className="mx-auto max-w-5xl px-4 py-14">
             <h2 className="text-2xl font-bold text-rey-800">Quiénes somos</h2>
             <div className="mt-4 max-w-2xl space-y-3 text-slate-700">
-              {preu.quienesSomos.map((parrafo) => (
+              {marca.quienesSomos.map((parrafo) => (
                 <p key={parrafo}>{parrafo}</p>
               ))}
             </div>
+            <GraficoPuntajes />
           </div>
         </section>
 
@@ -70,10 +76,10 @@ export default function Inicio() {
         <section id="direccion" className="scroll-mt-20">
           <div className="mx-auto max-w-5xl px-4 py-14">
             <h2 className="text-2xl font-bold text-rey-800">Dirección</h2>
-            <p className="mt-2 text-slate-700">{preu.direccion}</p>
+            <p className="mt-2 text-slate-700">{marca.direccion}</p>
             <div className="mt-6 overflow-hidden rounded-xl ring-1 ring-slate-200">
               <iframe
-                title={`Mapa: ${preu.direccion}`}
+                title={`Mapa: ${marca.direccion}`}
                 src={urlMapa}
                 className="h-72 w-full sm:h-96"
                 loading="lazy"
@@ -85,7 +91,7 @@ export default function Inicio() {
       </main>
 
       <footer className="bg-rey-900 py-6 text-center text-sm text-rey-100">
-        © {new Date().getFullYear()} {preu.nombre}
+        © {new Date().getFullYear()} {marca.nombre}
       </footer>
     </>
   );
