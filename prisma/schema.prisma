@@ -1,0 +1,76 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Usuario {
+  id             String        @id @default(cuid())
+  rutCuerpo      String        @unique @map("rut_cuerpo")
+  rutDv          String        @map("rut_dv")
+  nombreCompleto String        @map("nombre_completo")
+  /// "admin" | "profesor" | "alumno"
+  rol            String
+  claveHash      String        @map("clave_hash")
+  activo         Boolean       @default(true)
+  creadoEn       DateTime      @default(now()) @map("creado_en")
+  sesiones       SesionLogin[]
+  inscripciones  Inscripcion[]
+
+  @@map("usuarios")
+}
+
+model SesionLogin {
+  /// SHA-256 del token que va en la cookie; el token en claro nunca se guarda.
+  id        String   @id
+  usuarioId String   @map("usuario_id")
+  expiraEn  DateTime @map("expira_en")
+  creadoEn  DateTime @default(now()) @map("creado_en")
+  usuario   Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId])
+  @@map("sesiones_login")
+}
+
+model IntentoLogin {
+  id        String   @id @default(cuid())
+  rutCuerpo String   @map("rut_cuerpo")
+  creadoEn  DateTime @default(now()) @map("creado_en")
+
+  @@index([rutCuerpo, creadoEn])
+  @@map("intentos_login")
+}
+
+model Grupo {
+  id            String        @id @default(cuid())
+  /// "M1" | "M2" | "REFORZAMIENTO"
+  tipo          String
+  /// 1 = lunes ... 6 = sábado
+  diaSemana     Int           @map("dia_semana")
+  /// "HH:MM"
+  horaInicio    String        @map("hora_inicio")
+  horaFin       String        @map("hora_fin")
+  cupo          Int           @default(17)
+  inscripciones Inscripcion[]
+
+  @@unique([tipo, diaSemana, horaInicio])
+  @@map("grupos")
+}
+
+model Inscripcion {
+  id       String    @id @default(cuid())
+  alumnoId String    @map("alumno_id")
+  grupoId  String    @map("grupo_id")
+  desde    DateTime  @default(now())
+  /// null mientras el alumno siga en el grupo
+  hasta    DateTime?
+  alumno   Usuario   @relation(fields: [alumnoId], references: [id], onDelete: Cascade)
+  grupo    Grupo     @relation(fields: [grupoId], references: [id], onDelete: Cascade)
+
+  @@index([alumnoId])
+  @@index([grupoId])
+  @@map("inscripciones")
+}
