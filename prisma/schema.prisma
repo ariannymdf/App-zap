@@ -3,8 +3,9 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 model Usuario {
@@ -19,6 +20,10 @@ model Usuario {
   creadoEn       DateTime      @default(now()) @map("creado_en")
   sesiones       SesionLogin[]
   inscripciones  Inscripcion[]
+  resultados     Resultado[]
+  guiasCreadas   Guia[]
+  intentosGuia   IntentoGuia[]
+  conteosEnsayo  ConteoEnsayo[]
 
   @@map("usuarios")
 }
@@ -44,33 +49,175 @@ model IntentoLogin {
   @@map("intentos_login")
 }
 
-model Grupo {
+model Curso {
   id            String        @id @default(cuid())
-  /// "M1" | "M2" | "REFORZAMIENTO"
-  tipo          String
-  /// 1 = lunes ... 6 = sábado
-  diaSemana     Int           @map("dia_semana")
-  /// "HH:MM"
-  horaInicio    String        @map("hora_inicio")
-  horaFin       String        @map("hora_fin")
+  codigo        String        @unique
+  /// "M1" | "M2"
+  prueba        String
   cupo          Int           @default(17)
+  bloques       Bloque[]
   inscripciones Inscripcion[]
+  guias         GuiaCurso[]
+  ensayos       Ensayo[]
 
-  @@unique([tipo, diaSemana, horaInicio])
-  @@map("grupos")
+  @@map("cursos")
+}
+
+model Bloque {
+  id         String @id @default(cuid())
+  cursoId    String @map("curso_id")
+  /// 1 o 2
+  orden      Int
+  /// 1 = lunes ... 6 = sábado
+  diaSemana  Int    @map("dia_semana")
+  /// "HH:MM"
+  horaInicio String @map("hora_inicio")
+  horaFin    String @map("hora_fin")
+  curso      Curso  @relation(fields: [cursoId], references: [id], onDelete: Cascade)
+
+  @@unique([cursoId, orden])
+  @@map("bloques")
 }
 
 model Inscripcion {
   id       String    @id @default(cuid())
   alumnoId String    @map("alumno_id")
-  grupoId  String    @map("grupo_id")
+  cursoId  String    @map("curso_id")
   desde    DateTime  @default(now())
-  /// null mientras el alumno siga en el grupo
+  /// null mientras el alumno siga en el curso
   hasta    DateTime?
   alumno   Usuario   @relation(fields: [alumnoId], references: [id], onDelete: Cascade)
-  grupo    Grupo     @relation(fields: [grupoId], references: [id], onDelete: Cascade)
+  curso    Curso     @relation(fields: [cursoId], references: [id], onDelete: Cascade)
 
   @@index([alumnoId])
-  @@index([grupoId])
+  @@index([cursoId])
   @@map("inscripciones")
+}
+
+model Resultado {
+  id           String  @id @default(cuid())
+  alumnoId     String  @map("alumno_id")
+  /// "M1" | "M2"
+  prueba       String
+  nombreEnsayo String  @map("nombre_ensayo")
+  /// Puntaje en escala 100 a 1000
+  puntaje      Int
+  alumno       Usuario @relation(fields: [alumnoId], references: [id], onDelete: Cascade)
+
+  @@unique([alumnoId, prueba, nombreEnsayo])
+  @@map("resultados")
+}
+
+model Ensayo {
+  id       String         @id @default(cuid())
+  cursoId  String         @map("curso_id")
+  nombre   String
+  creadoEn DateTime       @default(now()) @map("creado_en")
+  curso    Curso          @relation(fields: [cursoId], references: [id], onDelete: Cascade)
+  conteos  ConteoEnsayo[]
+
+  @@unique([cursoId, nombre])
+  @@map("ensayos")
+}
+
+model ConteoEnsayo {
+  id       String  @id @default(cuid())
+  ensayoId String  @map("ensayo_id")
+  alumnoId String  @map("alumno_id")
+  buenas   Int
+  malas    Int
+  omitidas Int
+  ensayo   Ensayo  @relation(fields: [ensayoId], references: [id], onDelete: Cascade)
+  alumno   Usuario @relation(fields: [alumnoId], references: [id], onDelete: Cascade)
+
+  @@unique([ensayoId, alumnoId])
+  @@index([alumnoId])
+  @@map("conteos_ensayo")
+}
+
+model Guia {
+  id          String        @id @default(cuid())
+  nombre      String
+  /// "M1" | "M2"
+  prueba      String
+  eje         String
+  subtema     String
+  publicada   Boolean       @default(true)
+  creadaPorId String        @map("creada_por_id")
+  creadoEn    DateTime      @default(now()) @map("creado_en")
+  creadaPor   Usuario       @relation(fields: [creadaPorId], references: [id])
+  preguntas   Pregunta[]
+  cursos      GuiaCurso[]
+  intentos    IntentoGuia[]
+
+  @@index([creadaPorId])
+  @@map("guias")
+}
+
+model Pregunta {
+  id           String          @id @default(cuid())
+  guiaId       String          @map("guia_id")
+  orden        Int
+  texto        String?
+  imagenRuta   String?         @map("imagen_ruta")
+  imagenMime   String?         @map("imagen_mime")
+  guia         Guia            @relation(fields: [guiaId], references: [id], onDelete: Cascade)
+  alternativas Alternativa[]
+  respuestas   RespuestaGuia[]
+
+  @@unique([guiaId, orden])
+  @@map("preguntas")
+}
+
+model Alternativa {
+  id         String          @id @default(cuid())
+  preguntaId String          @map("pregunta_id")
+  orden      Int
+  texto      String
+  esCorrecta Boolean         @default(false) @map("es_correcta")
+  pregunta   Pregunta        @relation(fields: [preguntaId], references: [id], onDelete: Cascade)
+  respuestas RespuestaGuia[]
+
+  @@unique([preguntaId, orden])
+  @@map("alternativas")
+}
+
+model GuiaCurso {
+  guiaId  String @map("guia_id")
+  cursoId String @map("curso_id")
+  guia    Guia   @relation(fields: [guiaId], references: [id], onDelete: Cascade)
+  curso   Curso  @relation(fields: [cursoId], references: [id], onDelete: Cascade)
+
+  @@id([guiaId, cursoId])
+  @@index([cursoId])
+  @@map("guia_cursos")
+}
+
+model IntentoGuia {
+  id         String          @id @default(cuid())
+  guiaId     String          @map("guia_id")
+  alumnoId   String          @map("alumno_id")
+  correctas  Int
+  total      Int
+  creadoEn   DateTime        @default(now()) @map("creado_en")
+  guia       Guia            @relation(fields: [guiaId], references: [id], onDelete: Cascade)
+  alumno     Usuario         @relation(fields: [alumnoId], references: [id], onDelete: Cascade)
+  respuestas RespuestaGuia[]
+
+  @@unique([guiaId, alumnoId])
+  @@index([alumnoId])
+  @@map("intentos_guia")
+}
+
+model RespuestaGuia {
+  id            String      @id @default(cuid())
+  intentoId     String      @map("intento_id")
+  preguntaId    String      @map("pregunta_id")
+  alternativaId String      @map("alternativa_id")
+  intento       IntentoGuia @relation(fields: [intentoId], references: [id], onDelete: Cascade)
+  pregunta      Pregunta    @relation(fields: [preguntaId], references: [id], onDelete: Cascade)
+  alternativa   Alternativa @relation(fields: [alternativaId], references: [id], onDelete: Cascade)
+
+  @@unique([intentoId, preguntaId])
+  @@map("respuestas_guia")
 }

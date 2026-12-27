@@ -19,6 +19,7 @@ export default function Inicio() {
             </h1>
             <span aria-hidden className="mt-6 h-1.5 w-16 rounded-full bg-lima" />
             <p className="mt-4 max-w-xl text-lg font-medium text-rey-800">{marca.lema}</p>
+            <p className="mt-1 max-w-xl text-lg font-medium text-rey-800">{marca.bajada}</p>
           </div>
         </section>
 

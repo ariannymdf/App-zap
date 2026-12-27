@@ -13,7 +13,7 @@ export function inicioPorRol(rol: string): string {
 }
 
 const ETIQUETAS: Record<Rol, string> = {
-  admin: "Administración",
+  admin: "Administrador",
   profesor: "Profesora",
   alumno: "Alumno",
 };

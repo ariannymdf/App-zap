@@ -9,3 +9,9 @@ next-env.d.ts
 
 prisma/*.db
 prisma/*.db-journal
+
+# Datos reales de alumnos y del equipo: nunca se suben.
+base de datos.xlsx
+datos/*.xlsx
+datos/*.xls
+datos/privado/

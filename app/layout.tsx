@@ -4,7 +4,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: marca.nombre,
-  description: marca.lema,
+  description: `${marca.lema}. ${marca.bajada}`,
 };
 
 export const viewport: Viewport = {

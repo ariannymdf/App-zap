@@ -1,7 +1,8 @@
 /** Textos de la página pública. Contacto y dirección son provisorios hasta tener los definitivos. */
 export const marca = {
   nombre: "MatheZap",
-  lema: "Preparación PAES de Matemática M1 y M2",
+  lema: "Academia Matemática",
+  bajada: "Preparación PAES de Matemática M1 y M2",
   quienesSomos: [
     "MatheZap es un espacio de preparación PAES de Matemática M1 y M2, con grupos reducidos de máximo 17 alumnos.",
   ],
@@ -10,7 +11,7 @@ export const marca = {
     correo: "contacto@mathezap.cl",
     instagram: "@mathezap",
   },
-  direccion: "Av. Irarrázaval 5000, Ñuñoa, Santiago",
+  direccion: "Av. Echeñique 5839, La Reina, Región Metropolitana, Oficina 616",
 };
 
 export type PuntajeAnual = { anio: number; matheZap: number; nacional: number };
@@ -24,24 +25,24 @@ export type PuntajeAnual = { anio: number; matheZap: number; nacional: number };
  * y pon `esEjemplo: false`. El promedio nacional lo publica el DEMRE: conviene citarlo.
  */
 export const estadisticas = {
-  esEjemplo: true,
+  esEjemplo: false,
   titulo: "Puntaje promedio PAES: MatheZap vs. Nacional",
   descripcion: "Promedio de los alumnos que rindieron la PAES regular. Escala de 100 a 1000.",
   cursos: [
     {
       curso: "M1",
       datos: [
-        { anio: 2023, matheZap: 668, nacional: 498 },
-        { anio: 2024, matheZap: 694, nacional: 503 },
-        { anio: 2025, matheZap: 721, nacional: 507 },
+        { anio: 2023, matheZap: 935, nacional: 603 },
+        { anio: 2024, matheZap: 955, nacional: 562 },
+        { anio: 2025, matheZap: 936, nacional: 631 },
       ] satisfies PuntajeAnual[],
     },
     {
       curso: "M2",
       datos: [
-        { anio: 2023, matheZap: 701, nacional: 592 },
-        { anio: 2024, matheZap: 718, nacional: 596 },
-        { anio: 2025, matheZap: 739, nacional: 601 },
+        { anio: 2023, matheZap: 729, nacional: 410 },
+        { anio: 2024, matheZap: 761, nacional: 434 },
+        { anio: 2025, matheZap: 719, nacional: 424 },
       ] satisfies PuntajeAnual[],
     },
   ],

@@ -9,21 +9,23 @@
     "typecheck": "tsc --noEmit",
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts",
-    "db:reset": "prisma db push --force-reset && tsx prisma/seed.ts",
-    "importar": "tsx scripts/importar-alumnos.ts"
+    "importar": "tsx scripts/importar-excel.ts",
+    "db:rls": "tsx scripts/activar-rls.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
     "bcryptjs": "^3.0.3",
     "next": "^16.5.3",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "exceljs": "^4.4.0",
     "postcss": "^8.5.35",
     "prisma": "^6.19.3",
     "tailwindcss": "^4.3.5",
