@@ -76,7 +76,7 @@ export default async function CorregirEnsayo({
         {ensayo.curso.prueba} · {ensayo.curso.codigo}. Puedes cambiar los conteos o vaciar la fila de quien no rindió.
       </p>
       <div className="mt-6">
-        <FormularioEnsayo cursoId={cursoId} ensayoId={ensayo.id} nombreInicial={ensayo.nombre} alumnos={alumnos} />
+        <FormularioEnsayo cursoId={cursoId} ensayoId={ensayo.id} nombreInicial={ensayo.nombre} totalInicial={ensayo.totalPreguntas} alumnos={alumnos} />
       </div>
     </main>
   );

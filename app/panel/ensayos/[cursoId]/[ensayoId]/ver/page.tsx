@@ -97,7 +97,10 @@ export default async function VerEnsayo({
   const promedioBuenas = rindieron === 0 ? 0 : conConteo.reduce((suma, fila) => suma + fila.buenas, 0) / rindieron;
   const promedioMalas = rindieron === 0 ? 0 : conConteo.reduce((suma, fila) => suma + fila.malas, 0) / rindieron;
   const promedioOmitidas = rindieron === 0 ? 0 : conConteo.reduce((suma, fila) => suma + fila.omitidas, 0) / rindieron;
-  const logroCurso = porcentajeLogro(promedioBuenas, totalPreguntas(promedioBuenas, promedioMalas, promedioOmitidas));
+  const logroCurso = porcentajeLogro(
+    promedioBuenas,
+    ensayo.totalPreguntas ?? totalPreguntas(promedioBuenas, promedioMalas, promedioOmitidas),
+  );
   const esM1 = ensayo.curso.prueba === "M1";
 
   return (
@@ -109,17 +112,21 @@ export default async function VerEnsayo({
       <section
         className={`mt-4 overflow-hidden rounded-3xl px-5 py-5 text-white shadow-sm ${esM1 ? "bg-rey-700" : "bg-verde-700"}`}
       >
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
             <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-bold">
               {ensayo.curso.prueba} · {ensayo.curso.codigo}
             </span>
-            <h1 className="mt-3 text-2xl font-bold">{ensayo.nombre}</h1>
-            <p className="mt-1 text-sm text-white/80">Planilla del curso. Aquí solo se ven los conteos.</p>
+            <h1 className="mt-3 break-words text-2xl font-bold">{ensayo.nombre}</h1>
+            <p className="mt-1 text-sm text-white/80">
+              {ensayo.totalPreguntas
+                ? `Total: ${ensayo.totalPreguntas} ${ensayo.totalPreguntas === 1 ? "pregunta" : "preguntas"}`
+                : "Total de preguntas sin indicar"}
+            </p>
           </div>
           <Link
             href={`/panel/ensayos/${cursoId}/${ensayo.id}`}
-            className="rounded-full bg-lima px-4 py-2 text-sm font-bold text-verde-800"
+            className="ml-auto shrink-0 rounded-full bg-lima px-4 py-2 text-sm font-bold text-verde-800"
           >
             Corregir
           </Link>
@@ -163,7 +170,9 @@ export default async function VerEnsayo({
                 </div>
               </div>
               <p className="mt-3 text-sm text-slate-600">
-                El logro es el promedio de buenas respecto del total promedio de preguntas.
+                {ensayo.totalPreguntas
+                  ? `El logro es el promedio de buenas respecto del total de ${ensayo.totalPreguntas} preguntas.`
+                  : "El logro es el promedio de buenas respecto del total promedio de preguntas."}
               </p>
             </div>
             <AnilloLogro porcentaje={logroCurso} etiqueta="Logro del curso" />

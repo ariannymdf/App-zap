@@ -109,10 +109,12 @@ model Resultado {
 }
 
 model Ensayo {
-  id       String         @id @default(cuid())
-  cursoId  String         @map("curso_id")
-  nombre   String
-  creadoEn DateTime       @default(now()) @map("creado_en")
+  id             String         @id @default(cuid())
+  cursoId        String         @map("curso_id")
+  nombre         String
+  /// null en ensayos cargados antes de pedir el total de preguntas
+  totalPreguntas Int?           @map("total_preguntas")
+  creadoEn       DateTime       @default(now()) @map("creado_en")
   curso    Curso          @relation(fields: [cursoId], references: [id], onDelete: Cascade)
   conteos  ConteoEnsayo[]
 

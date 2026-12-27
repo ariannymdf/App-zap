@@ -33,6 +33,33 @@ export function leerNombre(valor: unknown): string {
   return valor.replace(/\s+/g, " ").trim().slice(0, MAX_NOMBRE);
 }
 
+export function leerTotalPreguntas(valor: unknown): number {
+  const numero =
+    typeof valor === "number"
+      ? valor
+      : typeof valor === "string" && /^\d+$/.test(valor.trim())
+        ? Number(valor.trim())
+        : NaN;
+  if (!Number.isInteger(numero) || numero < 1 || numero > MAX_CONTEO * 3) {
+    throw new Error(`Escribe el total de preguntas del ensayo, entre 1 y ${MAX_CONTEO * 3}.`);
+  }
+  return numero;
+}
+
+async function validarSumas(filas: FilaConteo[], total: number) {
+  const distintas = filasCompletas(filas).filter((fila) => fila.buenas + fila.malas + fila.omitidas !== total);
+  if (distintas.length === 0) return;
+  const alumnos = await db.usuario.findMany({
+    where: { id: { in: distintas.map((fila) => fila.alumnoId) } },
+    select: { id: true, nombreCompleto: true },
+  });
+  const nombres = new Map(alumnos.map((alumno) => [alumno.id, alumno.nombreCompleto]));
+  const detalle = distintas
+    .map((fila) => `${nombres.get(fila.alumnoId) ?? "Alumno"}: ${fila.buenas + fila.malas + fila.omitidas}`)
+    .join("; ");
+  throw new Error(`La suma de buenas, malas y omitidas no coincide con el total de ${total} preguntas. ${detalle}.`);
+}
+
 export function leerFilas(valor: unknown): FilaConteo[] {
   if (!Array.isArray(valor)) throw new Error("Faltan los conteos de los alumnos.");
 
@@ -74,7 +101,12 @@ function filasCompletas(filas: FilaConteo[]) {
   );
 }
 
-export async function crearEnsayo(cursoId: string, nombre: string, filas: FilaConteo[]): Promise<string> {
+export async function crearEnsayo(
+  cursoId: string,
+  nombre: string,
+  filas: FilaConteo[],
+  totalPreguntas: number,
+): Promise<string> {
   if (!nombre) throw new Error("Escribe el nombre del ensayo.");
 
   const curso = await db.curso.findUnique({ where: { id: cursoId }, select: { id: true } });
@@ -92,12 +124,14 @@ export async function crearEnsayo(cursoId: string, nombre: string, filas: FilaCo
 
   const completas = filasCompletas(filas);
   if (completas.length === 0) throw new Error("Anota los conteos de al menos un alumno.");
+  await validarSumas(filas, totalPreguntas);
 
   try {
     const ensayo = await db.ensayo.create({
       data: {
         cursoId,
         nombre,
+        totalPreguntas,
         conteos: {
           create: completas.map((fila) => ({
             alumnoId: fila.alumnoId,
@@ -114,7 +148,12 @@ export async function crearEnsayo(cursoId: string, nombre: string, filas: FilaCo
   }
 }
 
-export async function corregirEnsayo(ensayoId: string, nombre: string, filas: FilaConteo[]): Promise<void> {
+export async function corregirEnsayo(
+  ensayoId: string,
+  nombre: string,
+  filas: FilaConteo[],
+  totalPreguntas: number,
+): Promise<void> {
   if (!nombre) throw new Error("Escribe el nombre del ensayo.");
 
   const ensayo = await db.ensayo.findUnique({
@@ -139,9 +178,10 @@ export async function corregirEnsayo(ensayoId: string, nombre: string, filas: Fi
 
   const completas = filasCompletas(filas);
   if (completas.length === 0) throw new Error("Deja los conteos de al menos un alumno.");
+  await validarSumas(filas, totalPreguntas);
 
   try {
-    await db.ensayo.update({ where: { id: ensayoId }, data: { nombre } });
+    await db.ensayo.update({ where: { id: ensayoId }, data: { nombre, totalPreguntas } });
 
     const vacias = filas
       .filter((fila) => fila.buenas === null || fila.malas === null || fila.omitidas === null)

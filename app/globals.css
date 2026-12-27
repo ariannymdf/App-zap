@@ -28,3 +28,19 @@ html {
 body {
   @apply bg-white text-slate-900 antialiased;
 }
+
+@keyframes llenar-resultado {
+  from {
+    stroke-dasharray: 0 100;
+  }
+}
+
+.anillo-resultado {
+  animation: llenar-resultado 900ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anillo-resultado {
+    animation: none;
+  }
+}

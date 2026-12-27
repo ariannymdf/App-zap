@@ -2,7 +2,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { obtenerUsuarioActual } from "@/lib/auth/session";
 import { esEquipo } from "@/lib/auth/roles";
-import { corregirEnsayo, leerFilas, leerNombre } from "@/lib/ensayos/guardar";
+import { corregirEnsayo, leerFilas, leerNombre, leerTotalPreguntas } from "@/lib/ensayos/guardar";
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const usuario = await obtenerUsuarioActual();
@@ -13,7 +13,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const ensayo = await db.ensayo.findUnique({ where: { id }, select: { cursoId: true } });
   if (!ensayo) return Response.json({ error: "El ensayo no existe." }, { status: 404 });
 
-  let cuerpo: { nombre?: unknown; filas?: unknown };
+  let cuerpo: { nombre?: unknown; filas?: unknown; totalPreguntas?: unknown };
   try {
     cuerpo = await request.json();
   } catch {
@@ -21,7 +21,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   }
 
   try {
-    await corregirEnsayo(id, leerNombre(cuerpo.nombre), leerFilas(cuerpo.filas));
+    await corregirEnsayo(
+      id,
+      leerNombre(cuerpo.nombre),
+      leerFilas(cuerpo.filas),
+      leerTotalPreguntas(cuerpo.totalPreguntas),
+    );
     revalidatePath("/panel/ensayos");
     revalidatePath(`/panel/ensayos/${ensayo.cursoId}`);
     revalidatePath("/alumno");

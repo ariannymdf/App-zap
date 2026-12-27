@@ -2,8 +2,9 @@ import { db } from "@/lib/db";
 import { requerirRol } from "@/lib/auth/guardias";
 import { esAlumno } from "@/lib/auth/roles";
 import Link from "next/link";
-import { nombreDia, nombreTipo } from "@/lib/horario";
-import AnilloLogro from "@/components/ensayos/AnilloLogro";
+import { diaSemanaChile, nombreTipo } from "@/lib/horario";
+import HorarioAlumno from "@/components/HorarioAlumno";
+import ResultadosAlumno, { type GrupoResultados } from "@/components/ResultadosAlumno";
 import { porcentajeLogro, totalPreguntas } from "@/lib/ensayos/logro";
 
 const INDICE = [
@@ -43,6 +44,81 @@ export default async function InicioAlumno() {
           },
         });
 
+  const cursos = inscripciones.map(({ curso }) => curso);
+  const [promediosDiagnostico, sumasEnsayos] = await Promise.all([
+    Promise.all(
+      resultados.map(async (resultado) => {
+        const curso = cursos.find((c) => c.prueba === resultado.prueba);
+        if (!curso) return { id: resultado.id, promedio: null };
+        const agregado = await db.resultado.aggregate({
+          where: {
+            prueba: resultado.prueba,
+            nombreEnsayo: resultado.nombreEnsayo,
+            alumno: {
+              rol: "alumno",
+              activo: true,
+              inscripciones: { some: { cursoId: curso.id, hasta: null } },
+            },
+          },
+          _avg: { puntaje: true },
+        });
+        return { id: resultado.id, promedio: agregado._avg.puntaje };
+      }),
+    ),
+    ensayos.length === 0
+      ? Promise.resolve([])
+      : db.conteoEnsayo.groupBy({
+          by: ["ensayoId"],
+          where: { ensayoId: { in: ensayos.map((conteo) => conteo.ensayoId) } },
+          _sum: { buenas: true, malas: true, omitidas: true },
+          _count: { _all: true },
+        }),
+  ]);
+
+  const promedioPorResultado = new Map(promediosDiagnostico.map((p) => [p.id, p.promedio]));
+  const sumaPorEnsayo = new Map(sumasEnsayos.map((suma) => [suma.ensayoId, suma]));
+  const pruebas = [
+    ...new Set([
+      ...cursos.map((curso) => curso.prueba),
+      ...resultados.map((resultado) => resultado.prueba),
+      ...ensayos.map((conteo) => conteo.ensayo.curso.prueba),
+    ]),
+  ].sort();
+
+  const grupos: GrupoResultados[] = pruebas.map((prueba) => ({
+    prueba,
+    codigos: cursos.filter((curso) => curso.prueba === prueba).map((curso) => curso.codigo),
+    diagnosticos: resultados
+      .filter((resultado) => resultado.prueba === prueba)
+      .map((resultado) => ({
+        id: resultado.id,
+        nombre: resultado.nombreEnsayo,
+        puntaje: resultado.puntaje,
+        promedio: promedioPorResultado.get(resultado.id) ?? null,
+      })),
+    ensayos: ensayos
+      .filter((conteo) => conteo.ensayo.curso.prueba === prueba)
+      .map((conteo) => {
+        const agregado = sumaPorEnsayo.get(conteo.ensayoId);
+        const buenas = agregado?._sum.buenas ?? 0;
+        const totalCurso = agregado
+          ? conteo.ensayo.totalPreguntas !== null
+            ? conteo.ensayo.totalPreguntas * agregado._count._all
+            : totalPreguntas(buenas, agregado._sum.malas ?? 0, agregado._sum.omitidas ?? 0)
+          : 0;
+        return {
+          id: conteo.id,
+          nombre: conteo.ensayo.nombre,
+          codigo: conteo.ensayo.curso.codigo,
+          buenas: conteo.buenas,
+          malas: conteo.malas,
+          omitidas: conteo.omitidas,
+          total: conteo.ensayo.totalPreguntas ?? totalPreguntas(conteo.buenas, conteo.malas, conteo.omitidas),
+          logroCurso: porcentajeLogro(buenas, totalCurso),
+        };
+      }),
+  }));
+
   return (
     <main className="mx-auto max-w-5xl px-4 py-8">
       <nav aria-label="Índice" className="flex gap-2 overflow-x-auto pb-2">
@@ -57,101 +133,24 @@ export default async function InicioAlumno() {
         ))}
       </nav>
 
-      <section id="horario" className="scroll-mt-6 py-8">
-        <h2 className="text-2xl font-bold text-rey-800">Horario</h2>
-        {inscripciones.length === 0 ? (
-          <p className="mt-3 text-slate-600">Todavía no tienes clases asignadas.</p>
-        ) : (
-          <ul className="mt-4 divide-y divide-slate-200">
-            {inscripciones.map(({ id, curso }) => (
-              <li key={id} className="flex items-start gap-4 py-4">
-                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-rey-700 text-sm font-bold text-white">
-                  {curso.prueba}
-                </span>
-                <div>
-                  <p className="font-semibold">
-                    {nombreTipo(curso.prueba)} · {curso.codigo}
-                  </p>
-                  {curso.bloques.map((bloque) => (
-                    <p key={bloque.id} className="text-slate-600">
-                      {nombreDia(bloque.diaSemana)} · {bloque.horaInicio} - {bloque.horaFin}
-                    </p>
-                  ))}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
+      <section id="horario" className="scroll-mt-6 py-8" aria-label="Horario">
+        <HorarioAlumno
+          hoyInicial={diaSemanaChile()}
+          clases={inscripciones.flatMap(({ curso }) =>
+            curso.bloques.map((bloque) => ({
+              id: bloque.id,
+              prueba: curso.prueba,
+              codigo: curso.codigo,
+              diaSemana: bloque.diaSemana,
+              horaInicio: bloque.horaInicio,
+              horaFin: bloque.horaFin,
+            })),
+          )}
+        />
       </section>
 
       <section id="resultados" className="scroll-mt-6 border-t border-slate-200 py-8">
-        <h2 className="text-2xl font-bold text-rey-800">Resultados</h2>
-        {resultados.length === 0 ? (
-          <p className="mt-3 text-slate-600">Todavía no hay puntajes cargados.</p>
-        ) : (
-          <ul className="mt-4 divide-y divide-slate-200">
-            {resultados.map((resultado) => (
-              <li key={resultado.id} className="flex items-center justify-between gap-4 py-4">
-                <div>
-                  <p className="font-semibold">{resultado.nombreEnsayo}</p>
-                  <p className="text-slate-600">{nombreTipo(resultado.prueba)}</p>
-                </div>
-                <span className="text-2xl font-bold text-rey-800">{resultado.puntaje}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section id="ensayos" className="scroll-mt-6 border-t border-slate-200 py-8">
-        <h2 className="text-2xl font-bold text-rey-800">Ensayos</h2>
-        {ensayos.length === 0 ? (
-          <p className="mt-3 text-slate-600">Todavía no hay ensayos cargados.</p>
-        ) : (
-          <ul className="mt-4 grid gap-3">
-            {ensayos.map((conteo) => {
-              const esM1 = conteo.ensayo.curso.prueba === "M1";
-              const logro = porcentajeLogro(
-                conteo.buenas,
-                totalPreguntas(conteo.buenas, conteo.malas, conteo.omitidas),
-              );
-              return (
-                <li key={conteo.id} className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-bold text-white ${
-                        esM1 ? "bg-rey-700" : "bg-verde-700"
-                      }`}
-                    >
-                      {conteo.ensayo.curso.prueba}
-                    </span>
-                    <p className="text-sm text-slate-600">{conteo.ensayo.curso.codigo}</p>
-                  </div>
-                  <p className="mt-2 text-lg font-bold text-slate-900">{conteo.ensayo.nombre}</p>
-                  <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center">
-                    <div className="sm:order-2">
-                      <AnilloLogro porcentaje={logro} etiqueta="Tu logro" />
-                    </div>
-                  <div className="grid flex-1 grid-cols-3 gap-2 text-center">
-                    <div className="rounded-lg bg-emerald-50 px-2 py-2">
-                      <p className="text-xs font-semibold text-verde-800">Buenas</p>
-                      <p className="text-xl font-bold text-verde-800">{conteo.buenas}</p>
-                    </div>
-                    <div className="rounded-lg bg-rey-50 px-2 py-2">
-                      <p className="text-xs font-semibold text-rey-800">Malas</p>
-                      <p className="text-xl font-bold text-rey-800">{conteo.malas}</p>
-                    </div>
-                    <div className="rounded-lg bg-slate-50 px-2 py-2">
-                      <p className="text-xs font-semibold text-slate-600">Omitidas</p>
-                      <p className="text-xl font-bold text-slate-700">{conteo.omitidas}</p>
-                    </div>
-                  </div>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+        <ResultadosAlumno grupos={grupos} />
       </section>
 
       <section id="materiales" className="scroll-mt-6 border-t border-slate-200 py-8">

@@ -88,12 +88,6 @@ export default async function CursoEnsayos({ params }: { params: Promise<{ curso
                   >
                     Ver
                   </Link>
-                  <Link
-                    href={`/panel/ensayos/${curso.id}/${ensayo.id}`}
-                    className="rounded-lg bg-rey-50 px-3 py-2 text-sm font-semibold text-rey-800 ring-1 ring-rey-100"
-                  >
-                    Corregir
-                  </Link>
                   <BotonEliminarEnsayo ensayoId={ensayo.id} nombre={ensayo.nombre} cursoId={curso.id} />
                 </div>
               </li>
