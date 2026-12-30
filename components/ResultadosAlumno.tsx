@@ -36,23 +36,26 @@ function escala(puntaje: number): number {
   return Math.max(0, Math.min(100, ((puntaje - 100) / 900) * 100));
 }
 
-function Anillo({
+export function Anillo({
   porcentaje,
   valor,
   detalle,
   color,
   oscuro = false,
+  compacto = false,
 }: {
   porcentaje: number | null;
   valor: string;
   detalle: string;
   color: string;
   oscuro?: boolean;
+  compacto?: boolean;
 }) {
   const avance = porcentaje === null ? 0 : Math.max(0, Math.min(100, porcentaje));
+  const tamano = oscuro ? "h-44 w-44 sm:h-48 sm:w-48" : compacto ? "h-28 w-28" : "h-36 w-36";
   return (
     <div
-      className={`relative shrink-0 ${oscuro ? "h-44 w-44 sm:h-48 sm:w-48" : "h-36 w-36"}`}
+      className={`relative shrink-0 ${tamano}`}
       role="img"
       aria-label={`${valor} ${detalle}`}
     >
@@ -75,7 +78,7 @@ function Anillo({
         {oscuro && <circle cx="64" cy="64" r="42" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="1" />}
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center" aria-hidden="true">
-        <span className={`${oscuro ? "text-4xl text-white" : "text-2xl text-slate-900"} font-bold tracking-tight`}>{valor}</span>
+        <span className={`${oscuro ? `${valor.length > 4 ? "text-3xl" : "text-4xl"} text-white` : compacto ? "text-xl text-slate-900" : "text-2xl text-slate-900"} font-bold tracking-tight`}>{valor}</span>
         <span className={`mt-1 text-xs font-medium ${oscuro ? "text-white/75" : "text-slate-500"}`}>{detalle}</span>
       </div>
     </div>
@@ -128,49 +131,61 @@ function Diferencia({
   );
 }
 
-function BarraComparacion({
-  etiqueta,
-  valor,
-  porcentaje,
-  color,
+export function ConteosEnsayo({
+  buenas,
+  malas,
+  omitidas,
+  oscuro = false,
 }: {
-  etiqueta: string;
-  valor: string;
-  porcentaje: number | null;
-  color: string;
+  buenas: number;
+  malas: number;
+  omitidas: number;
+  oscuro?: boolean;
 }) {
+  const items = [
+    { etiqueta: "Buenas", valor: buenas },
+    { etiqueta: "Malas", valor: malas },
+    { etiqueta: "Omitidas", valor: omitidas },
+  ];
   return (
-    <div>
-      <div className="mb-1.5 flex items-center justify-between gap-3 text-sm">
-        <span className="font-medium text-slate-600">{etiqueta}</span>
-        <span className="font-bold text-slate-900">{valor}</span>
-      </div>
-      <div className="h-2.5 overflow-hidden rounded-full bg-slate-200/80" aria-hidden="true">
+    <div className="grid grid-cols-3 gap-2 text-center">
+      {items.map((item) => (
         <div
-          className="h-full rounded-full transition-[width] duration-700 motion-reduce:transition-none"
-          style={{ width: `${porcentaje === null ? 0 : Math.max(0, Math.min(100, porcentaje))}%`, backgroundColor: color }}
-        />
-      </div>
+          key={item.etiqueta}
+          className={`rounded-xl px-1 py-3 ${oscuro ? "bg-white/10 ring-1 ring-white/15" : "bg-slate-50"}`}
+        >
+          <p className={`text-xs font-semibold ${oscuro ? "text-white/80" : "text-slate-600"}`}>{item.etiqueta}</p>
+          <p className={`mt-1 text-2xl font-bold ${oscuro ? "text-white" : "text-slate-900"}`}>{item.valor}</p>
+        </div>
+      ))}
     </div>
   );
 }
 
-export default function ResultadosAlumno({ grupos }: { grupos: GrupoResultados[] }) {
-  const [seleccion, setSeleccion] = useState(grupos[0]?.prueba ?? "M1");
+export default function ResultadosAlumno({
+  grupos,
+  perfil = false,
+  inicial,
+}: {
+  grupos: GrupoResultados[];
+  /** Vista del equipo: los textos hablan del alumno en tercera persona. */
+  perfil?: boolean;
+  inicial?: string;
+}) {
+  const [seleccion, setSeleccion] = useState(inicial ?? grupos[0]?.prueba ?? "M1");
+  const textoPuntaje = perfil ? "Puntaje" : "Tu puntaje";
+  const textoLogro = perfil ? "Logro" : "Tu logro";
   const grupo = grupos.find((g) => g.prueba === seleccion) ?? grupos[0];
   const esM2 = grupo?.prueba === "M2";
   const color = esM2 ? "#14532d" : "#0833a1";
-
-  const buenas = grupo?.ensayos.reduce((suma, e) => suma + e.buenas, 0) ?? 0;
-  const total = grupo?.ensayos.reduce((suma, e) => suma + e.total, 0) ?? 0;
-  const acumulado = porcentajeLogro(buenas, total);
+  const ultimo = grupo?.ensayos[0];
 
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h2 className="text-2xl font-bold text-rey-800">Resultados</h2>
-          <p className="mt-1 text-sm text-slate-600">Tu diagnóstico y tu progreso durante el año.</p>
+          <p className="mt-1 text-sm text-slate-600">{perfil ? "Diagnóstico y progreso durante el año." : "Tu diagnóstico y tu progreso durante el año."}</p>
         </div>
         {grupos.length > 1 && (
           <div role="group" aria-label="Elegir prueba" className="grid w-full grid-cols-2 gap-1 rounded-2xl bg-rey-50 p-1 ring-1 ring-rey-100 sm:w-auto sm:min-w-72">
@@ -200,7 +215,7 @@ export default function ResultadosAlumno({ grupos }: { grupos: GrupoResultados[]
       </div>
 
       {!grupo ? (
-        <div id="ensayos" className="mt-4 scroll-mt-6 rounded-2xl bg-rey-50 p-5 text-slate-600">
+        <div id="ensayos" className="mt-4 scroll-mt-20 rounded-2xl bg-rey-50 p-5 text-slate-600">
           Todavía no hay resultados cargados.
         </div>
       ) : (
@@ -243,7 +258,7 @@ export default function ResultadosAlumno({ grupos }: { grupos: GrupoResultados[]
                       <Anillo
                         porcentaje={escala(d.puntaje)}
                         valor={String(d.puntaje)}
-                        detalle="Tu puntaje"
+                        detalle={textoPuntaje}
                         color="#afee21"
                         oscuro
                       />
@@ -252,7 +267,7 @@ export default function ResultadosAlumno({ grupos }: { grupos: GrupoResultados[]
                     <div className="min-w-0 space-y-4">
                       <div className="grid grid-cols-2 gap-3">
                         <div className="rounded-2xl bg-white/10 p-4 ring-1 ring-white/15">
-                          <p className="text-xs font-medium text-white/80">Tu puntaje</p>
+                          <p className="text-xs font-medium text-white/80">{textoPuntaje}</p>
                           <p className="mt-1 text-3xl font-bold">{d.puntaje}</p>
                         </div>
                         <div className="rounded-2xl bg-white/10 p-4 ring-1 ring-white/15">
@@ -267,119 +282,109 @@ export default function ResultadosAlumno({ grupos }: { grupos: GrupoResultados[]
             ))}
           </div>
 
-          <div id="ensayos" className="mt-8 scroll-mt-6">
+          <div id="ensayos" className="mt-8 scroll-mt-20">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h3 className={`text-xl font-bold ${esM2 ? "text-verde-800" : "text-rey-800"}`}>
                   Ensayos del año · {grupo.prueba}
                 </h3>
-                <p className="mt-1 text-sm text-slate-600">Tu logro corresponde a las buenas sobre el total de preguntas.</p>
+                <p className="mt-1 text-sm text-slate-600">{perfil ? "El logro" : "Tu logro"} corresponde a las buenas sobre el total de preguntas.</p>
               </div>
             </div>
 
-            {grupo.ensayos.length === 0 ? (
+            {grupo.ensayos.length === 0 || !ultimo ? (
               <div className="mt-4 rounded-2xl border border-dashed border-rey-200 bg-white p-6 text-center text-sm text-slate-600">
                 Todavía no hay ensayos cargados para {grupo.prueba}.
               </div>
             ) : (
               <>
-                <div className={`mt-4 grid grid-cols-3 gap-2 rounded-2xl p-3 ring-1 sm:gap-4 sm:p-4 ${esM2 ? "bg-emerald-50 ring-emerald-100" : "bg-rey-50 ring-rey-100"}`}>
-                  <div className="text-center">
-                    <p className={`text-2xl font-bold ${esM2 ? "text-verde-800" : "text-rey-800"}`}>{grupo.ensayos.length}</p>
-                    <p className="mt-1 text-xs font-medium text-slate-600">Ensayos rendidos</p>
-                  </div>
-                  <div className="border-x border-slate-200 text-center">
-                    <p className={`text-2xl font-bold ${esM2 ? "text-verde-800" : "text-rey-800"}`}>
-                      {buenas}<span className="text-sm font-semibold text-slate-500"> / {total}</span>
-                    </p>
-                    <p className="mt-1 text-xs font-medium text-slate-600">Buenas / preguntas</p>
-                  </div>
-                  <div className="text-center">
-                    <p className={`text-2xl font-bold ${esM2 ? "text-verde-800" : "text-rey-800"}`}>
-                      {acumulado === null ? "—" : formatoPorcentaje(acumulado)}
-                    </p>
-                    <p className="mt-1 text-xs font-medium text-slate-600">Logro acumulado</p>
-                  </div>
-                </div>
-
-                <ol className="mt-5 space-y-5 border-l-2 border-rey-100 pl-3 sm:pl-6">
-                  {grupo.ensayos.map((e) => {
-                    const logro = porcentajeLogro(e.buenas, e.total);
-                    const respuestas = e.buenas + e.malas + e.omitidas;
-                    return (
-                      <li key={e.id} className="relative">
-                        <span
-                          aria-hidden="true"
-                          className={`absolute -left-[21px] top-6 h-3.5 w-3.5 rounded-full ring-4 ring-white sm:-left-[33px] ${esM2 ? "bg-verde-700" : "bg-rey-700"}`}
+                <article
+                  className={`relative mt-4 overflow-hidden rounded-3xl p-5 text-white shadow-md sm:p-7 ${
+                    esM2
+                      ? "bg-gradient-to-br from-verde-600 via-verde-700 to-verde-800"
+                      : "bg-gradient-to-br from-rey-700 via-rey-800 to-rey-900"
+                  }`}
+                >
+                  <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full border-[32px] border-white/5" />
+                  <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 left-1/3 h-52 w-52 rounded-full bg-white/5" />
+                  <div className="relative">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-lima">Último ensayo</p>
+                        <h4 className="mt-2 text-xl font-bold">{ultimo.nombre}</h4>
+                      </div>
+                      <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold ring-1 ring-white/20">
+                        {ultimo.buenas} {ultimo.buenas === 1 ? "buena" : "buenas"} de {ultimo.total}
+                      </span>
+                    </div>
+                    <div className="mt-6 grid items-center gap-6 md:grid-cols-[auto_1fr]">
+                      <div className="flex flex-col items-center gap-3">
+                        <Anillo
+                          porcentaje={porcentajeLogro(ultimo.buenas, ultimo.total)}
+                          valor={
+                            porcentajeLogro(ultimo.buenas, ultimo.total) === null
+                              ? "—"
+                              : formatoPorcentaje(porcentajeLogro(ultimo.buenas, ultimo.total) ?? 0)
+                          }
+                          detalle={textoLogro}
+                          color="#afee21"
+                          oscuro
                         />
-                        <article className="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-200">
-                          <div className={`h-1.5 ${esM2 ? "bg-verde-700" : "bg-rey-700"}`} />
-                          <div className="p-4 sm:p-6">
-                            <div className="flex flex-wrap items-start justify-between gap-2">
-                              <h4 className="min-w-0 break-words text-lg font-bold text-slate-900">{e.nombre}</h4>
-                              <span className={`rounded-full px-3 py-1 text-xs font-semibold ${esM2 ? "bg-emerald-50 text-verde-800" : "bg-rey-50 text-rey-800"}`}>
-                                Total: {e.total} preguntas
+                        <Diferencia
+                          valor={porcentajeLogro(ultimo.buenas, ultimo.total)}
+                          promedio={ultimo.logroCurso}
+                          tipo="porcentaje"
+                          oscuro
+                        />
+                      </div>
+                      <div className="min-w-0 space-y-4">
+                        <ConteosEnsayo buenas={ultimo.buenas} malas={ultimo.malas} omitidas={ultimo.omitidas} oscuro />
+                        <div className="rounded-2xl bg-white/10 p-4 ring-1 ring-white/15">
+                          <p className="text-xs font-medium text-white/80">Promedio del curso</p>
+                          <p className="mt-1 text-3xl font-bold">
+                            {ultimo.logroCurso === null ? "—" : formatoPorcentaje(ultimo.logroCurso)}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </article>
+
+                <ol className="-mx-2 mt-3 flex snap-x snap-mandatory scroll-px-2 gap-4 overflow-x-auto px-2 pb-4 pt-2">
+                  {grupo.ensayos.map((e, indice) => {
+                    const logro = porcentajeLogro(e.buenas, e.total);
+                    return (
+                      <li key={e.id} className="w-[17.5rem] shrink-0 snap-start">
+                        <article className={`flex h-full flex-col rounded-3xl border-2 bg-white p-4 shadow-md ${esM2 ? "border-verde-600/40" : "border-rey-500/40"}`}>
+                          <div className="flex items-start justify-between gap-2">
+                            <h4 className="min-w-0 break-words text-base font-bold text-slate-900">{e.nombre}</h4>
+                            {(indice === 0 || indice === grupo.ensayos.length - 1) && (
+                              <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${esM2 ? "bg-emerald-50 text-verde-800" : "bg-rey-50 text-rey-800"}`}>
+                                {indice === 0 ? "Más reciente" : "Más antiguo"}
                               </span>
-                            </div>
-
-                            <div className="mt-5 flex flex-col items-center gap-5 sm:flex-row">
-                              <Anillo
-                                porcentaje={logro}
-                                valor={logro === null ? "—" : formatoPorcentaje(logro)}
-                                detalle="Tu logro"
-                                color={color}
-                              />
-                              <div className="w-full min-w-0 flex-1">
-                                <p className="mb-3 text-center text-sm text-slate-600 sm:text-left">
-                                  <span className="font-bold text-slate-900">{e.buenas}</span> buenas de{" "}
-                                  <span className="font-bold text-slate-900">{e.total}</span> preguntas
-                                </p>
-                                <div className="flex h-3 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
-                                  {respuestas > 0 && (
-                                    <>
-                                      <span className="bg-verde-700" style={{ width: `${(e.buenas / respuestas) * 100}%` }} />
-                                      <span className="bg-rey-700" style={{ width: `${(e.malas / respuestas) * 100}%` }} />
-                                      <span className="bg-slate-300" style={{ width: `${(e.omitidas / respuestas) * 100}%` }} />
-                                    </>
-                                  )}
-                                </div>
-                                <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-                                  <div className="rounded-xl bg-emerald-50 px-1 py-3">
-                                    <p className="text-xs font-semibold text-verde-800">Buenas</p>
-                                    <p className="mt-1 text-2xl font-bold text-verde-800">{e.buenas}</p>
-                                  </div>
-                                  <div className="rounded-xl bg-rey-50 px-1 py-3">
-                                    <p className="text-xs font-semibold text-rey-800">Malas</p>
-                                    <p className="mt-1 text-2xl font-bold text-rey-800">{e.malas}</p>
-                                  </div>
-                                  <div className="rounded-xl bg-slate-100 px-1 py-3">
-                                    <p className="text-xs font-semibold text-slate-700">Omitidas</p>
-                                    <p className="mt-1 text-2xl font-bold text-slate-700">{e.omitidas}</p>
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-
-                            <div className="mt-5 rounded-2xl bg-slate-50 p-4">
-                              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                                <p className="text-sm font-bold text-slate-800">Comparación con tu curso</p>
-                                <Diferencia valor={logro} promedio={e.logroCurso} tipo="porcentaje" />
-                              </div>
-                              <div className="grid gap-3 sm:grid-cols-2 sm:gap-6">
-                                <BarraComparacion
-                                  etiqueta="Tu logro"
-                                  valor={logro === null ? "—" : formatoPorcentaje(logro)}
-                                  porcentaje={logro}
-                                  color={color}
-                                />
-                                <BarraComparacion
-                                  etiqueta="Logro del curso"
-                                  valor={e.logroCurso === null ? "—" : formatoPorcentaje(e.logroCurso)}
-                                  porcentaje={e.logroCurso}
-                                  color="#64748b"
-                                />
-                              </div>
-                            </div>
+                            )}
+                          </div>
+                          <div className="mt-4 flex justify-center">
+                            <Anillo
+                              porcentaje={logro}
+                              valor={logro === null ? "—" : formatoPorcentaje(logro)}
+                              detalle={textoLogro}
+                              color={color}
+                              compacto
+                            />
+                          </div>
+                          <p className="mt-3 text-center text-sm text-slate-600">
+                            <span className="font-bold text-slate-900">{e.buenas}</span> {e.buenas === 1 ? "buena" : "buenas"} de{" "}
+                            <span className="font-bold text-slate-900">{e.total}</span>
+                          </p>
+                          <div className="mt-3">
+                            <ConteosEnsayo buenas={e.buenas} malas={e.malas} omitidas={e.omitidas} />
+                          </div>
+                          <div className={`mt-3 rounded-2xl p-3 text-center ${esM2 ? "bg-emerald-50" : "bg-rey-50"}`}>
+                            <p className="text-xs font-medium text-slate-600">Promedio del curso</p>
+                            <p className={`mt-1 text-lg font-bold ${esM2 ? "text-verde-800" : "text-rey-800"}`}>
+                              {e.logroCurso === null ? "—" : formatoPorcentaje(e.logroCurso)}
+                            </p>
                           </div>
                         </article>
                       </li>

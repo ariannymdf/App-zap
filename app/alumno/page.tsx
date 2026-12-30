@@ -4,8 +4,8 @@ import { esAlumno } from "@/lib/auth/roles";
 import Link from "next/link";
 import { diaSemanaChile, nombreTipo } from "@/lib/horario";
 import HorarioAlumno from "@/components/HorarioAlumno";
-import ResultadosAlumno, { type GrupoResultados } from "@/components/ResultadosAlumno";
-import { porcentajeLogro, totalPreguntas } from "@/lib/ensayos/logro";
+import ResultadosAlumno from "@/components/ResultadosAlumno";
+import { resultadosDeAlumno } from "@/lib/resultados";
 
 const INDICE = [
   { id: "horario", titulo: "Horario" },
@@ -16,23 +16,12 @@ const INDICE = [
 
 export default async function InicioAlumno() {
   const usuario = await requerirRol(esAlumno);
-  const [inscripciones, resultados] = await Promise.all([
-    db.inscripcion.findMany({
-      where: { alumnoId: usuario.id, hasta: null },
-      include: { curso: { include: { bloques: { orderBy: { orden: "asc" } } } } },
-      orderBy: { curso: { prueba: "asc" } },
-    }),
-    db.resultado.findMany({
-      where: { alumnoId: usuario.id },
-      orderBy: { prueba: "asc" },
-    }),
-  ]);
-  const cursoIds = inscripciones.map((inscripcion) => inscripcion.cursoId);
-  const ensayos = await db.conteoEnsayo.findMany({
-    where: { alumnoId: usuario.id, ensayo: { cursoId: { in: cursoIds } } },
-    orderBy: { ensayo: { creadoEn: "desc" } },
-    include: { ensayo: { include: { curso: { select: { codigo: true, prueba: true } } } } },
+  const inscripciones = await db.inscripcion.findMany({
+    where: { alumnoId: usuario.id, hasta: null },
+    include: { curso: { include: { bloques: { orderBy: { orden: "asc" } } } } },
+    orderBy: { curso: { prueba: "asc" } },
   });
+  const cursoIds = inscripciones.map((inscripcion) => inscripcion.cursoId);
   const guias =
     cursoIds.length === 0
       ? []
@@ -44,80 +33,7 @@ export default async function InicioAlumno() {
           },
         });
 
-  const cursos = inscripciones.map(({ curso }) => curso);
-  const [promediosDiagnostico, sumasEnsayos] = await Promise.all([
-    Promise.all(
-      resultados.map(async (resultado) => {
-        const curso = cursos.find((c) => c.prueba === resultado.prueba);
-        if (!curso) return { id: resultado.id, promedio: null };
-        const agregado = await db.resultado.aggregate({
-          where: {
-            prueba: resultado.prueba,
-            nombreEnsayo: resultado.nombreEnsayo,
-            alumno: {
-              rol: "alumno",
-              activo: true,
-              inscripciones: { some: { cursoId: curso.id, hasta: null } },
-            },
-          },
-          _avg: { puntaje: true },
-        });
-        return { id: resultado.id, promedio: agregado._avg.puntaje };
-      }),
-    ),
-    ensayos.length === 0
-      ? Promise.resolve([])
-      : db.conteoEnsayo.groupBy({
-          by: ["ensayoId"],
-          where: { ensayoId: { in: ensayos.map((conteo) => conteo.ensayoId) } },
-          _sum: { buenas: true, malas: true, omitidas: true },
-          _count: { _all: true },
-        }),
-  ]);
-
-  const promedioPorResultado = new Map(promediosDiagnostico.map((p) => [p.id, p.promedio]));
-  const sumaPorEnsayo = new Map(sumasEnsayos.map((suma) => [suma.ensayoId, suma]));
-  const pruebas = [
-    ...new Set([
-      ...cursos.map((curso) => curso.prueba),
-      ...resultados.map((resultado) => resultado.prueba),
-      ...ensayos.map((conteo) => conteo.ensayo.curso.prueba),
-    ]),
-  ].sort();
-
-  const grupos: GrupoResultados[] = pruebas.map((prueba) => ({
-    prueba,
-    codigos: cursos.filter((curso) => curso.prueba === prueba).map((curso) => curso.codigo),
-    diagnosticos: resultados
-      .filter((resultado) => resultado.prueba === prueba)
-      .map((resultado) => ({
-        id: resultado.id,
-        nombre: resultado.nombreEnsayo,
-        puntaje: resultado.puntaje,
-        promedio: promedioPorResultado.get(resultado.id) ?? null,
-      })),
-    ensayos: ensayos
-      .filter((conteo) => conteo.ensayo.curso.prueba === prueba)
-      .map((conteo) => {
-        const agregado = sumaPorEnsayo.get(conteo.ensayoId);
-        const buenas = agregado?._sum.buenas ?? 0;
-        const totalCurso = agregado
-          ? conteo.ensayo.totalPreguntas !== null
-            ? conteo.ensayo.totalPreguntas * agregado._count._all
-            : totalPreguntas(buenas, agregado._sum.malas ?? 0, agregado._sum.omitidas ?? 0)
-          : 0;
-        return {
-          id: conteo.id,
-          nombre: conteo.ensayo.nombre,
-          codigo: conteo.ensayo.curso.codigo,
-          buenas: conteo.buenas,
-          malas: conteo.malas,
-          omitidas: conteo.omitidas,
-          total: conteo.ensayo.totalPreguntas ?? totalPreguntas(conteo.buenas, conteo.malas, conteo.omitidas),
-          logroCurso: porcentajeLogro(buenas, totalCurso),
-        };
-      }),
-  }));
+  const grupos = await resultadosDeAlumno(usuario.id, inscripciones.map(({ curso }) => curso));
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-8">
@@ -133,7 +49,7 @@ export default async function InicioAlumno() {
         ))}
       </nav>
 
-      <section id="horario" className="scroll-mt-6 py-8" aria-label="Horario">
+      <section id="horario" className="scroll-mt-20 py-8" aria-label="Horario">
         <HorarioAlumno
           hoyInicial={diaSemanaChile()}
           clases={inscripciones.flatMap(({ curso }) =>
@@ -149,11 +65,11 @@ export default async function InicioAlumno() {
         />
       </section>
 
-      <section id="resultados" className="scroll-mt-6 border-t border-slate-200 py-8">
+      <section id="resultados" className="scroll-mt-20 border-t border-slate-200 py-8">
         <ResultadosAlumno grupos={grupos} />
       </section>
 
-      <section id="materiales" className="scroll-mt-6 border-t border-slate-200 py-8">
+      <section id="materiales" className="scroll-mt-20 border-t border-slate-200 py-8">
         <h2 className="text-2xl font-bold text-rey-800">Materiales</h2>
         {guias.length === 0 ? (
           <p className="mt-3 text-slate-600">Todavía no hay guías publicadas para tus cursos.</p>

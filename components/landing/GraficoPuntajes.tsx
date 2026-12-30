@@ -7,7 +7,10 @@ function Barra({ valor, clase }: { valor: number; clase: string }) {
   return (
     <div className="flex h-full w-9 flex-col items-center justify-end sm:w-12">
       <span className="mb-1 text-xs font-semibold text-slate-700">{valor}</span>
-      <div className={`w-full rounded-t-md ${clase}`} style={{ height: `${(valor / ESCALA_MAX) * 100}%` }} />
+      <div
+        className={`barra-puntaje w-full rounded-t-md ${clase}`}
+        style={{ height: `${(valor / ESCALA_MAX) * 100}%` }}
+      />
     </div>
   );
 }
@@ -73,7 +76,7 @@ function GraficoCurso({ curso, datos }: { curso: string; datos: PuntajeAnual[] }
 
 export default function GraficoPuntajes() {
   return (
-    <figure className="mt-10">
+    <figure className="revelar mt-10">
       <figcaption>
         <h3 className="text-xl font-bold text-rey-800">{estadisticas.titulo}</h3>
         <p className="mt-1 text-sm text-slate-600">{estadisticas.descripcion}</p>

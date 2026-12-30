@@ -4,7 +4,7 @@ export const marca = {
   lema: "Academia Matemática",
   bajada: "Preparación PAES de Matemática M1 y M2",
   quienesSomos: [
-    "MatheZap es un espacio de preparación PAES de Matemática M1 y M2, con grupos reducidos de máximo 17 alumnos.",
+    "Somos un espacio de preparación matemática que busca fortalecer la comprensión, la confianza y la autonomía de sus estudiantes. Trabajamos para que cada avance tenga sentido y se transforme en herramientas concretas para enfrentar nuevos desafíos académicos.",
   ],
   contacto: {
     whatsapp: "+56 9 1234 5678",

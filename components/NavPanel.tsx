@@ -9,7 +9,7 @@ export default function NavPanel() {
 
   return (
     <nav
-      className={`bg-rey-700 text-white shadow-sm ${fija ? "sticky top-0 z-30" : ""}`}
+      className={`bg-rey-700 text-white shadow-sm ${fija ? "sticky top-[66px] z-30" : ""}`}
       aria-label="Acceso rápido"
     >
       <div className="mx-auto flex max-w-5xl flex-wrap gap-2 px-4 py-3">

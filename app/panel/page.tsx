@@ -2,26 +2,18 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { requerirRol } from "@/lib/auth/guardias";
 import { esEquipo } from "@/lib/auth/roles";
-import { diaSemanaChile, nombreDia } from "@/lib/horario";
+import { diaSemanaChile } from "@/lib/horario";
+import { porcentajeLogro, totalPreguntas } from "@/lib/ensayos/logro";
+import HorarioAlumno from "@/components/HorarioAlumno";
+import CursosPanel, { type CursoPanel } from "@/components/CursosPanel";
 
-type BloquePanel = { id: string; diaSemana: number; horaInicio: string; horaFin: string };
-
-type CursoPanel = {
-  id: string;
-  codigo: string;
-  prueba: string;
-  cupo: number;
-  bloques: BloquePanel[];
-  _count: { inscripciones: number };
-};
-
-function minutos(hora: string): number {
-  const [horas, mins] = hora.split(":").map(Number);
-  return horas * 60 + mins;
-}
-
-export default async function InicioPanel() {
+export default async function InicioPanel({
+  searchParams,
+}: {
+  searchParams: Promise<{ curso?: string | string[]; ensayo?: string | string[] }>;
+}) {
   await requerirRol(esEquipo);
+  const { curso: cursoInicial, ensayo: ensayoInicial } = await searchParams;
 
   const [totalAlumnos, cursos] = await Promise.all([
     db.usuario.count({ where: { rol: "alumno", activo: true } }),
@@ -30,6 +22,37 @@ export default async function InicioPanel() {
       include: {
         bloques: { orderBy: { orden: "asc" } },
         _count: { select: { inscripciones: { where: { hasta: null } } } },
+        inscripciones: {
+          where: { hasta: null, alumno: { rol: "alumno", activo: true } },
+          orderBy: { alumno: { nombreCompleto: "asc" } },
+          select: {
+            alumno: {
+              select: {
+                id: true,
+                nombreCompleto: true,
+                resultados: { select: { prueba: true, puntaje: true } },
+              },
+            },
+          },
+        },
+        ensayos: {
+          orderBy: { creadoEn: "desc" },
+          select: {
+            id: true,
+            nombre: true,
+            totalPreguntas: true,
+            conteos: {
+              orderBy: { alumno: { nombreCompleto: "asc" } },
+              select: {
+                alumnoId: true,
+                buenas: true,
+                malas: true,
+                omitidas: true,
+                alumno: { select: { nombreCompleto: true } },
+              },
+            },
+          },
+        },
       },
     }),
   ]);
@@ -42,36 +65,53 @@ export default async function InicioPanel() {
     (total, curso) => total + Math.max(0, curso.cupo - curso._count.inscripciones),
     0,
   );
-  const hoy = diaSemanaChile();
-  const nombreHoy = hoy === 7 ? "domingo" : nombreDia(hoy).toLowerCase();
-  const clasesHoy = cursos
-    .flatMap((curso) =>
-      curso.bloques.filter((bloque) => bloque.diaSemana === hoy).map((bloque) => ({ curso, bloque })),
-    )
-    .sort(
-      (a, b) =>
-        minutos(a.bloque.horaInicio) - minutos(b.bloque.horaInicio) ||
-        minutos(a.bloque.horaFin) - minutos(b.bloque.horaFin) ||
-        a.curso.prueba.localeCompare(b.curso.prueba) ||
-        a.curso.codigo.localeCompare(b.curso.codigo),
-    );
+  const clases = cursos.flatMap((curso) =>
+    curso.bloques.map((bloque) => ({
+      id: bloque.id,
+      prueba: curso.prueba,
+      codigo: curso.codigo,
+      diaSemana: bloque.diaSemana,
+      horaInicio: bloque.horaInicio,
+      horaFin: bloque.horaFin,
+      ocupacion: { inscritos: curso._count.inscripciones, cupo: curso.cupo },
+    })),
+  );
+
+  const cursosPanel: CursoPanel[] = cursos.map((curso) => ({
+    id: curso.id,
+    codigo: curso.codigo,
+    prueba: curso.prueba,
+    cupo: curso.cupo,
+    inscritos: curso._count.inscripciones,
+    bloques: curso.bloques.map(({ id, diaSemana, horaInicio, horaFin }) => ({ id, diaSemana, horaInicio, horaFin })),
+    alumnos: curso.inscripciones.map(({ alumno }) => ({
+      id: alumno.id,
+      nombre: alumno.nombreCompleto,
+      diagnostico: alumno.resultados.find((r) => r.prueba === curso.prueba)?.puntaje ?? null,
+    })),
+    ensayos: curso.ensayos.map((ensayo) => {
+      const conteos = ensayo.conteos.map(({ alumno, ...conteo }) => ({
+        ...conteo,
+        nombre: alumno.nombreCompleto,
+        total: ensayo.totalPreguntas ?? totalPreguntas(conteo.buenas, conteo.malas, conteo.omitidas),
+      }));
+      return {
+        id: ensayo.id,
+        nombre: ensayo.nombre,
+        total: ensayo.totalPreguntas,
+        logro: porcentajeLogro(
+          conteos.reduce((suma, c) => suma + c.buenas, 0),
+          conteos.reduce((suma, c) => suma + c.total, 0),
+        ),
+        conteos,
+      };
+    }),
+  }));
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-8">
-      <section className="mb-8" aria-labelledby="clases-hoy">
-        <div className="flex items-center gap-3">
-          <span className="h-8 w-1.5 shrink-0 rounded-full bg-rey-700" />
-          <h1 id="clases-hoy" className="text-2xl font-bold text-rey-800">
-            {clasesHoy.length > 0 ? `Hoy ${nombreHoy} tus clases son` : `Hoy ${nombreHoy} no tienes clases.`}
-          </h1>
-        </div>
-        {clasesHoy.length > 0 && (
-          <ol className="mt-4 grid gap-4 sm:grid-cols-2">
-            {clasesHoy.map(({ curso, bloque }) => (
-              <TarjetaCurso key={bloque.id} curso={curso} claseHoy={bloque} />
-            ))}
-          </ol>
-        )}
+      <section className="mb-8" aria-label="Horario">
+        <HorarioAlumno clases={clases} hoyInicial={diaSemanaChile()} equipo />
       </section>
 
       <div className="mb-6 grid gap-3 sm:grid-cols-2">
@@ -180,100 +220,11 @@ export default async function InicioPanel() {
         </div>
       </div>
 
-      <ListaCursos titulo="Cursos M1" cursos={cursosM1} tono="m1" />
-      <ListaCursos titulo="Cursos M2" cursos={cursosM2} tono="m2" />
+      <CursosPanel
+        cursos={cursosPanel}
+        cursoInicial={typeof cursoInicial === "string" ? cursoInicial : undefined}
+        ensayoInicial={typeof ensayoInicial === "string" ? ensayoInicial : undefined}
+      />
     </main>
-  );
-}
-
-function ListaCursos({ titulo, cursos, tono }: { titulo: string; cursos: CursoPanel[]; tono: "m1" | "m2" }) {
-  const esM1 = tono === "m1";
-
-  return (
-    <section className="py-8">
-      <div className="flex items-center gap-3">
-        <span className={`h-8 w-1.5 rounded-full ${esM1 ? "bg-rey-700" : "bg-verde-700"}`} />
-        <h2 className={`text-2xl font-bold ${esM1 ? "text-rey-800" : "text-verde-800"}`}>{titulo}</h2>
-        <span
-          className={`rounded-full px-2.5 py-0.5 text-sm font-semibold ${
-            esM1 ? "bg-rey-50 text-rey-800" : "bg-emerald-50 text-verde-800"
-          }`}
-        >
-          {cursos.length}
-        </span>
-      </div>
-
-      {cursos.length === 0 ? (
-        <p className="mt-3 text-slate-600">Todavía no hay cursos cargados.</p>
-      ) : (
-        <ul className="mt-4 grid gap-4 sm:grid-cols-2">
-          {cursos.map((curso) => (
-            <TarjetaCurso key={curso.id} curso={curso} />
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-function TarjetaCurso({ curso, claseHoy }: { curso: CursoPanel; claseHoy?: BloquePanel }) {
-  const esM1 = curso.prueba === "M1";
-  const inscritos = curso._count.inscripciones;
-  const libres = Math.max(0, curso.cupo - inscritos);
-  const ocupacion = curso.cupo === 0 ? 0 : Math.min(100, Math.round((inscritos / curso.cupo) * 100));
-  const bloques = claseHoy ? [claseHoy] : curso.bloques;
-
-  return (
-    <li className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
-      <div className="flex items-start gap-3">
-        <span
-          className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white ${
-            esM1 ? "bg-rey-700" : "bg-verde-700"
-          }`}
-        >
-          {curso.prueba}
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="text-lg font-bold text-slate-900">{curso.codigo}</p>
-          </div>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {bloques.map((bloque) => (
-              <span
-                key={bloque.id}
-                className={`rounded-full px-2.5 py-1 text-xs ${
-                  claseHoy
-                    ? esM1
-                      ? "bg-rey-700 font-semibold text-white"
-                      : "bg-verde-700 font-semibold text-white"
-                    : esM1
-                      ? "bg-rey-50 font-medium text-rey-800"
-                      : "bg-emerald-50 font-medium text-verde-800"
-                }`}
-              >
-                {nombreDia(bloque.diaSemana)} {bloque.horaInicio}-{bloque.horaFin}
-              </span>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      <div className="mt-4">
-        <div className="flex items-center justify-between text-sm">
-          <span className="font-medium text-slate-700">
-            {inscritos} / {curso.cupo} alumnos
-          </span>
-          <span className={libres === 0 ? "font-semibold text-rey-800" : "text-slate-500"}>
-            {libres === 0 ? "Completo" : `${libres} ${libres === 1 ? "cupo libre" : "cupos libres"}`}
-          </span>
-        </div>
-        <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
-          <div
-            className={`h-full rounded-full ${esM1 ? "bg-rey-700" : "bg-verde-700"}`}
-            style={{ width: `${ocupacion}%` }}
-          />
-        </div>
-      </div>
-    </li>
   );
 }

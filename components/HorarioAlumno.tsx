@@ -10,6 +10,7 @@ export type ClaseAlumno = {
   diaSemana: number;
   horaInicio: string;
   horaFin: string;
+  ocupacion?: { inscritos: number; cupo: number };
 };
 
 const DIAS = [
@@ -40,7 +41,36 @@ function clasesDelDia(clases: ClaseAlumno[], dia: number): ClaseAlumno[] {
     );
 }
 
-export default function HorarioAlumno({ clases, hoyInicial }: { clases: ClaseAlumno[]; hoyInicial: number }) {
+function Ocupacion({ inscritos, cupo, esM2 }: { inscritos: number; cupo: number; esM2: boolean }) {
+  const libres = Math.max(0, cupo - inscritos);
+  const porcentaje = cupo === 0 ? 0 : Math.min(100, Math.round((inscritos / cupo) * 100));
+  return (
+    <div className="mt-1.5 w-56 max-w-full">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 text-xs">
+        <span className="font-medium text-slate-700">
+          {inscritos} / {cupo} alumnos
+        </span>
+        <span className={libres === 0 ? "font-semibold text-rey-800" : "text-slate-500"}>
+          {libres === 0 ? "Completo" : `${libres} ${libres === 1 ? "cupo libre" : "cupos libres"}`}
+        </span>
+      </div>
+      <div aria-hidden="true" className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-200/80">
+        <div className={`h-full rounded-full ${esM2 ? "bg-verde-700" : "bg-rey-700"}`} style={{ width: `${porcentaje}%` }} />
+      </div>
+    </div>
+  );
+}
+
+export default function HorarioAlumno({
+  clases,
+  hoyInicial,
+  equipo = false,
+}: {
+  clases: ClaseAlumno[];
+  hoyInicial: number;
+  equipo?: boolean;
+}) {
+  const Titulo = equipo ? "h1" : "h2";
   const [hoy, setHoy] = useState(hoyInicial);
   const [seleccion, setSeleccion] = useState<number | null>(null);
   const dia = seleccion ?? hoy;
@@ -65,7 +95,7 @@ export default function HorarioAlumno({ clases, hoyInicial }: { clases: ClaseAlu
 
   return (
     <div className="overflow-hidden rounded-3xl bg-white shadow-md ring-1 ring-rey-100">
-      <div className="relative overflow-hidden bg-gradient-to-br from-rey-700 via-rey-800 to-rey-900 px-5 py-6 text-white sm:px-7">
+      <div className="relative overflow-clip bg-gradient-to-br from-rey-700 via-rey-800 to-rey-900 px-5 py-6 text-white sm:px-7">
         <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-20 h-56 w-56 rounded-full border-[28px] border-white/5" />
         <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 right-32 h-40 w-40 rounded-full bg-white/5" />
         <div className="relative">
@@ -94,7 +124,7 @@ export default function HorarioAlumno({ clases, hoyInicial }: { clases: ClaseAlu
           </div>
 
           <div className="mt-5 flex flex-wrap items-end justify-between gap-3">
-            <h2 className="text-2xl font-bold leading-tight sm:text-3xl">
+            <Titulo className="text-2xl font-bold leading-tight sm:text-3xl">
               {delDia.length > 0
                 ? esHoy
                   ? `Hoy ${nombre.toLowerCase()} tus clases son:`
@@ -102,7 +132,7 @@ export default function HorarioAlumno({ clases, hoyInicial }: { clases: ClaseAlu
                 : esHoy
                   ? `Hoy ${nombre.toLowerCase()} tienes el día libre`
                   : `El ${nombre.toLowerCase()} tienes el día libre`}
-            </h2>
+            </Titulo>
             {delDia.length > 0 && (
               <span className="rounded-full bg-lima px-3 py-1 text-xs font-bold text-verde-800">
                 {delDia.length} {delDia.length === 1 ? "clase" : "clases"}
@@ -214,6 +244,7 @@ export default function HorarioAlumno({ clases, hoyInicial }: { clases: ClaseAlu
                         <p className={`break-words text-lg font-semibold uppercase tracking-wide ${esM2 ? "text-verde-700" : "text-rey-700"}`}>
                           Curso {clase.codigo}
                         </p>
+                        {clase.ocupacion && <Ocupacion {...clase.ocupacion} esM2={esM2} />}
                       </div>
                     </div>
                     <div className="flex items-center gap-3 rounded-xl bg-white px-4 py-3 ring-1 ring-slate-200 sm:min-w-56">
@@ -233,6 +264,23 @@ export default function HorarioAlumno({ clases, hoyInicial }: { clases: ClaseAlu
               );
             })}
           </ol>
+        ) : equipo ? (
+          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-50 via-white to-rey-50 p-5 ring-1 ring-emerald-100 sm:p-7">
+            <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+              <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-verde-700 text-lima shadow-sm">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-8 w-8" aria-hidden="true">
+                  <circle cx="12" cy="12" r="4" />
+                  <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+                </svg>
+              </span>
+              <div className="flex-1">
+                <p className="text-lg font-bold leading-snug text-verde-800">Tómate el día libre.</p>
+                <p className="mt-1 text-sm text-slate-600">
+                  {esHoy ? "Hoy" : `El ${nombre.toLowerCase()}`} no tienes clases. Aprovecha de descansar y recargar energías.
+                </p>
+              </div>
+            </div>
+          </div>
         ) : (
           <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-50 via-white to-rey-50 p-5 ring-1 ring-emerald-100 sm:p-7">
             <div className="flex flex-col gap-5 sm:flex-row sm:items-center">

@@ -39,8 +39,114 @@ body {
   animation: llenar-resultado 900ms ease-out;
 }
 
+@keyframes entrar-inicio {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes crecer-linea-h {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes crecer-linea-v {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .desplegar {
+    animation: entrar-inicio 450ms ease-out both;
+  }
+
+  .entrar-inicio {
+    animation: entrar-inicio 1400ms ease both;
+  }
+
+  .entrar-inicio-2 {
+    animation-delay: 280ms;
+  }
+
+  .entrar-inicio-3 {
+    animation-delay: 520ms;
+  }
+
+  .linea-banner {
+    transform-origin: center;
+    animation: crecer-linea-h 1200ms 360ms ease both;
+  }
+
+  .franja-lima {
+    transform-origin: center;
+    animation: crecer-linea-h 1400ms 560ms ease both;
+  }
+
+  .revelar {
+    opacity: 0;
+    transform: translateY(18px);
+    transition:
+      opacity 1200ms ease,
+      transform 1200ms ease;
+    transition-delay: var(--retraso, 0ms);
+  }
+
+  .revelar.esta-visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .tarjeta-viva.esta-visible:hover {
+    transform: translateY(-4px);
+  }
+
+  .barra-puntaje {
+    transform: scaleY(0);
+    transform-origin: bottom;
+    transition: transform 1500ms ease;
+  }
+
+  .revelar.esta-visible .barra-puntaje {
+    transform: scaleY(1);
+  }
+}
+
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  .linea-banner {
+    animation-name: crecer-linea-v;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .anillo-resultado {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .anillo-resultado,
+  .entrar-inicio,
+  .linea-banner,
+  .franja-lima {
     animation: none;
+  }
+}
+
+@media (scripting: none) {
+  .revelar,
+  .barra-puntaje {
+    opacity: 1;
+    transform: none;
   }
 }

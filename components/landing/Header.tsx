@@ -6,7 +6,7 @@ import { inicioPorRol } from "@/lib/auth/roles";
 import { obtenerUsuarioActual } from "@/lib/auth/session";
 
 const SECCIONES = [
-  { href: "#quienes-somos", texto: "Quiénes somos" },
+  { href: "#quienes-somos", texto: "Conócenos" },
   { href: "#contacto", texto: "Contacto" },
   { href: "#direccion", texto: "Dirección" },
 ];
@@ -23,7 +23,7 @@ export default async function Header() {
 
         <nav className="hidden items-center gap-6 text-sm font-medium text-slate-600 md:flex">
           {SECCIONES.map((s) => (
-            <a key={s.href} href={s.href} className="hover:text-rey-700">
+            <a key={s.href} href={s.href} className="transition-colors duration-500 hover:text-rey-700">
               {s.texto}
             </a>
           ))}
